@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Moody Birthday gift</title>
+<title>Moody birthday gift</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@300;400&display=swap" rel="stylesheet">
@@ -57,7 +57,7 @@
 <canvas id="gl"></canvas>
 <div id="msgwrap">
   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-  <div id="msg">إلى أجمل من خلق الله في هذا اليوم،<br>وإلى حبيبتي وحبيبة روحي <em>مودة</em></div>
+  <div id="msg">إلى أجمل من خلق في هذا اليوم،<br>وإلى حبيبتي وحبيبة روحي <em>مودة</em></div>
 </div>
 <div id="lock">
   <div class="card">
@@ -133,9 +133,9 @@ function petalSurface(o) {
 }
 
 const C = {
-  crimson: [0.82, 0.07, 0.27], pink: [0.95, 0.33, 0.52], pale: [1.0, 0.86, 0.91], deep: [0.46, 0.01, 0.14],
-  nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
-  wiltY: [0.88, 0.76, 0.26], wiltP: [0.74, 0.40, 0.50], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
+  crimson: [0.08, 0.25, 0.78], pink: [0.25, 0.55, 1.0], pale: [0.78, 0.90, 1.0], deep: [0.025, 0.08, 0.38],
+  nectar: [0.90, 0.82, 0.22], backPink: [0.20, 0.38, 0.72], backGreen: [0.66, 0.70, 0.34],
+  wiltY: [0.48, 0.65, 0.82], wiltP: [0.30, 0.46, 0.70], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
 };
 
 function addPetal(fr, o, mode, nPts, nHair) {
@@ -189,8 +189,8 @@ function addPetal(fr, o, mode, nPts, nHair) {
     d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
     const len = o.L * rnd(0.025, 0.075) * (rand() < 0.08 ? 2.2 : 1) * (mode === 'leaf' ? 0.6 : 1);
     const W = fr.pt(P), V = fr.dir(d).map(x => x * len);
-    const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'wilt' ? [0.95, 0.88, 0.6] : [0.97, 0.8, 0.86];
-    const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : [1, 0.95, 0.96];
+    const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'wilt' ? [0.72, 0.82, 0.96] : [0.78, 0.88, 1.0];
+    const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : [0.88, 0.94, 1.0];
     const seed = rand();
     put(HAIR, W, base, V, seed, 0); put(HAIR, W, tip, V, seed, 1);
   }
