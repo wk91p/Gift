@@ -89,7 +89,7 @@ const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const LIGHT = norm([-0.35, 0.55, 0.78]);
 
-const PTS = [], HAIR = [], CONN = [];
+const PTS = [], HAIR = [], GLOW = [], DUST = [];
 const surfSamples = [];               
 function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag); }
 
@@ -164,6 +164,10 @@ function addPetal(fr, o, mode, nPts, nHair) {
       c = mix3(c, C.pale, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.6));
       const nect = (1 - smooth(0.12, 0.5, u)) * (1 - smooth(0.08, 0.3 + 0.2 * (1 - u), av));
       c = mix3(c, C.nectar, nect);
+      // fine veins and a soft violet shimmer toward the edges
+      const vn = Math.pow(Math.abs(Math.sin(v * 8.0 + 0.5 * Math.sin(u * 6.0))), 10);
+      c = mix3(c, C.pale, vn * 0.22 * smooth(0.12, 0.45, u) * (1 - smooth(0.85, 1, u)));
+      c = mix3(c, [0.62, 0.48, 1.0], smooth(0.5, 1, av) * 0.3 * (0.5 + 0.5 * Math.sin(u * 7 + v * 2.5)));
     } else {
       c = mix3(C.backPink, C.backGreen, (1 - smooth(0.0, 0.35, av)) * 0.75);
       c = mix3(c, C.pale, smooth(0.8, 1, av) * 0.7);
@@ -178,8 +182,10 @@ function addPetal(fr, o, mode, nPts, nHair) {
     const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
     let sh = (0.36 + 0.8 * diff) * (0.55 + 0.45 * smooth(0, 0.3, u)) * (0.84 + 0.3 * rand());
     if (rand() < 0.04) sh *= 1.5;                     // sparkle grains
+    if (mode !== 'leaf') sh *= 1 + 0.3 * smooth(0.8, 1, av);   // light through thin edges
     c = [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)];
     put(PTS, W, c, [0, 0, 0], rand(), 0);
+    if (mode !== 'leaf' && (front || mode === 'wilt') && i % 14 === 3) put(GLOW, W, c.map(x => Math.min(1, x * 1.2)), [0, 0, 0], (i * 0.618) % 1, 0);
     if (i % 14 === 0) surfSamples.push(W);
   }
   for (let i = 0; i < nHair; i++) {
@@ -228,6 +234,7 @@ function addStamens(fr, L) {
       const p = [0, 1, 2].map(q => tip[q] + along[q] * s * hl + (o2[q] * Math.cos(th) + (pist ? side[q] : ax[q]) * Math.sin(th)) * rr);
       const c = pist ? [0.45, 0.5, 0.22] : mix3([0.55, 0.2, 0.05], [0.9, 0.5, 0.15], rand());
       put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
+      if (!pist && k % 5 === 0) put(GLOW, fr.pt(p), [0.95, 0.72, 0.28], [0, 0, 0], (k * 0.618) % 1, 0);
     }
   }
 }
@@ -300,26 +307,16 @@ function buildScene() {
   addLily(wilt.c, wilt.a, wilt.L, { wilt: true, n: 9000 });
   for (const f of F) addLily(f.c, f.a, f.L);
 
-  const bins = new Map(), bh = 0.022;
-  surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
-  let made = 0, guard = 0;
-  while (made < 6000 && guard++ < 200000) {
-    const a = surfSamples[rand() * surfSamples.length | 0];
-    const row = bins.get(Math.floor(a[1] / bh) + (rand() * 3 | 0) - 1); if (!row) continue;
-    const b = surfSamples[row[rand() * row.length | 0]], dx = Math.abs(a[0] - b[0]);
-    if (dx < 0.25 || dx > 1.3) continue;
-    const z = Math.min(a[2], b[2]) - rnd(0.2, 0.5), g = rnd(0.3, 0.9);
-    const col = [g, g * 0.95, g * 0.93];
-    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0);
-    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0);
-    made++;
-  }
 }
 buildScene();
+for (let i = 0; i < 1100; i++) {                       // drifting light motes
+  const w = rand(), col = w < 0.18 ? [1, 0.85, 0.55] : w < 0.5 ? [0.75, 0.65, 1.0] : [0.6, 0.82, 1.0];
+  put(DUST, [rnd(-3.4, 3.4), rnd(-2.8, 3.2), rnd(-1.8, 1.6)], col, [rnd(-0.02, 0.02), rnd(0.04, 0.12), rnd(-0.015, 0.015)], rand(), 0);
+}
 
 const VS = `
 attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uSz, uMote;
 varying vec4 vC;
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -328,30 +325,75 @@ vec3 flow(vec3 p, float t){
     sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
 }
 void main(){
-  float s = aSF.x, tip = aSF.y;
+  float s = aSF.x, tip = aSF.y, tw = 1.0, szm = 1.0;
   vec3 p = aPos;
-  p += 0.045 * flow(p, uT);                                   // slow breathing wobble
-  p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);                     // finer ripple over the surface
-  p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));  // grain shimmer
-  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
-  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
-  p += tip * hv;
+  if (uMote > 0.5) {
+    p = aPos + aVec * uT;
+    p.y = mod(p.y + 2.8, 6.0) - 2.8;
+    p.x += 0.14*sin(uT*0.6 + s*40.0);
+    p.z += 0.14*cos(uT*0.5 + s*30.0);
+    float k = 0.5 + 0.5*sin(uT*(0.8 + 2.0*s) + s*90.0);
+    tw = (0.25 + 0.75*k*k) * smoothstep(-2.8, -2.3, p.y) * (1.0 - smoothstep(2.7, 3.2, p.y));
+    szm = 0.7 + 2.2*s*s;
+  } else {
+    p += 0.045 * flow(p, uT);                                   // slow breathing wobble
+    p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);                     // finer ripple over the surface
+    p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));  // grain shimmer
+    vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+    hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+    p += tip * hv;
+  }
   vec3 q = uR * p;
   float w = 6.0 - q.z;
   gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.22)*uF, (-q.z*0.15 - uBias)*w, w);
-  gl_PointSize = uPs * 6.0 / w;
-  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
+  gl_PointSize = uPs * uSz * szm * 6.0 / w;
+  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip) * tw);
 }`;
-const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+const FS = `precision mediump float; varying vec4 vC; uniform float uRound;
+void main(){
+  float a = vC.a;
+  if (uRound > 0.5) {
+    vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0;
+    if (r2 > 1.0) discard;
+    if (uRound > 1.5) a *= (1.0 - r2) * (1.0 - r2);
+  }
+  gl_FragColor = vec4(vC.rgb, a);
+}`;
+const BGV = `attribute vec2 aP; varying vec2 vUv; void main(){ vUv = aP; gl_Position = vec4(aP, 0.0, 1.0); }`;
+const BGF = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv; uniform float uT, uAsp;
+void main(){
+  vec2 p = vec2(vUv.x * uAsp, vUv.y);
+  float r = length(p - vec2(0.0, 0.15));
+  vec3 c = mix(vec3(0.05, 0.07, 0.20), vec3(0.010, 0.014, 0.045), smoothstep(0.0, 1.5, r));
+  c += vec3(0.16, 0.12, 0.38) * 0.35 * exp(-r*r*2.2);
+  c += vec3(0.20, 0.06, 0.14) * 0.22 * exp(-pow(length(p - vec2(0.5*sin(uT*0.1), -0.9)), 2.0) * 1.6);
+  float a = sin(p.x*2.0 + uT*0.12 + sin(p.y*3.0 + uT*0.08)*1.2);
+  c += vec3(0.02, 0.05, 0.10) * smoothstep(0.2, 1.0, a) * exp(-abs(p.y - 0.5)*1.4) * 0.6;
+  c *= mix(0.55, 1.0, smoothstep(2.0, 0.4, length(vUv * vec2(1.0, 1.15))));
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(c, 1.0);
+}`;
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog); gl.useProgram(prog);
 const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
-const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uSz', 'uMote', 'uRound']) U[n] = gl.getUniformLocation(prog, n);
 
 function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
-const B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
+const B = { pts: buf(PTS), hair: buf(HAIR), glow: buf(GLOW), dust: buf(DUST) };
+const bgProg = gl.createProgram();
+gl.attachShader(bgProg, sh(gl.VERTEX_SHADER, BGV)); gl.attachShader(bgProg, sh(gl.FRAGMENT_SHADER, BGF));
+gl.linkProgram(bgProg);
+const bgLoc = gl.getAttribLocation(bgProg, 'aP'), bgT = gl.getUniformLocation(bgProg, 'uT'), bgA = gl.getUniformLocation(bgProg, 'uAsp');
+const bgBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 function bind(o) {
   gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 44;
   gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
@@ -383,22 +425,36 @@ function frameLoop(now) {
   const asp = cv.width / cv.height;
   gl.depthMask(true);   // must be on, or the depth buffer is never cleared
   gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.useProgram(bgProg);                                    // night-sky backdrop
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+  gl.enableVertexAttribArray(bgLoc); gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform1f(bgT, t); gl.uniform1f(bgA, asp);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.useProgram(prog);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   gl.uniformMatrix3fv(U.uR, false, R);
   gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp);
-  gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8));
+  gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8) * (1 + 0.12 * Math.exp(-t * 0.45)));   // gentle settle on reveal
   gl.uniform1f(U.uPs, Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5));
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+  gl.uniform1f(U.uSz, 1); gl.uniform1f(U.uMote, 0); gl.uniform1f(U.uRound, 1);
 
   gl.disable(gl.BLEND); gl.depthMask(true);
   gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
   bind(B.pts); gl.drawArrays(gl.POINTS, 0, B.pts.n);
 
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  gl.uniform1f(U.uAlpha, 0.2);
-  bind(B.conn); gl.drawArrays(gl.LINES, 0, B.conn.n);
+  gl.uniform1f(U.uRound, 0);
   gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
   bind(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);                       // additive light: bloom, then drifting motes
+  gl.uniform1f(U.uRound, 2); gl.uniform1f(U.uBias, 0);
+  gl.uniform1f(U.uAlpha, 0.05); gl.uniform1f(U.uSz, 7);
+  bind(B.glow); gl.drawArrays(gl.POINTS, 0, B.glow.n);
+  gl.uniform1f(U.uAlpha, 0.9); gl.uniform1f(U.uSz, 3.2); gl.uniform1f(U.uMote, 1);
+  bind(B.dust); gl.drawArrays(gl.POINTS, 0, B.dust.n);
   requestAnimationFrame(frameLoop);
 }
 // ---- date lock: opens on 8 December (12/8) of the current year, local midnight ----
